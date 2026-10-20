@@ -39,7 +39,7 @@ export class HttpClient {
     ): Promise<any> {
         const channel = `${method} /${uri}`;
 
-        void this.messageLogger?.logOut('http', channel, requestOptions?.body ?? null);
+        const spanId = this.messageLogger?.logOut('http', channel, requestOptions?.body ?? null);
 
         return new Promise((resolve, reject) => {
             const headers: Record<string, string | number> = {
@@ -67,11 +67,11 @@ export class HttpClient {
                 res.on("end", () => {
                     try {
                         const response = JSON.parse(body);
-                        void this.messageLogger?.logIn('http', channel, response);
+                        void this.messageLogger?.logIn('http', channel, response, {spanId});
                         resolve(response);
                     } catch (err) {
                         logger.error(body);
-                        void this.messageLogger?.logIn('http', channel, {error: body});
+                        void this.messageLogger?.logIn('http', channel, {error: body}, {spanId});
                         reject(err);
                     }
                 });
@@ -80,7 +80,7 @@ export class HttpClient {
             // logger.log(options);
 
             req.on("error", (err) => {
-                void this.messageLogger?.logIn('http', channel, {error: err.message});
+                void this.messageLogger?.logIn('http', channel, {error: err.message}, {spanId});
 
                 if ((err as NodeJS.ErrnoException).code === "ECONNREFUSED") {
                     reject(new Error(`Gateway unavailable at ${this.host}:${this.port}`));

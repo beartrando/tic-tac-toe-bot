@@ -2,7 +2,7 @@ import {RawData} from "ws";
 import * as streamingProto from "../../../contracts/proto/streaming";
 
 import logger from "@shared/logger";
-import {extractTrackId, type MessageLogger} from "@shared/elastic";
+import {extractBattleId, extractTrackId, type MessageLogger, type SpanRegistry} from "@shared/elastic";
 import WebsocketClientHandlerInterface from "../interfaces/websocket-client-handler.interface";
 import BattleProtoMapper from "../../grpc/mappers/battle.proto.mapper";
 import BattleUpdtedUseCaseInterface from "./battle-updted-use-case-interface";
@@ -12,6 +12,7 @@ export class BattleHandler implements WebsocketClientHandlerInterface {
     constructor(
         private readonly battleUpdatedUseCaae: BattleUpdtedUseCaseInterface,
         private readonly messageLogger?: MessageLogger,
+        private readonly spanRegistry?: SpanRegistry,
     ) {
     }
 
@@ -24,11 +25,17 @@ export class BattleHandler implements WebsocketClientHandlerInterface {
                 return;
             }
 
-            void this.messageLogger?.logIn(
+            const trackId = extractTrackId(message);
+
+            this.messageLogger?.logIn(
                 'websocket',
                 BATTLE_WS_ROUTE,
                 message,
-                extractTrackId(message),
+                {
+                    spanId: this.spanRegistry?.take(trackId),
+                    battleId: extractBattleId(message),
+                    trackId,
+                },
             );
 
             const battle = BattleProtoMapper.toDomain(message.battle);

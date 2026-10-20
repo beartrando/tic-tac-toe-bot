@@ -33,7 +33,7 @@ import FetchProfileUseCase from "../application/use-cases/profile/fetch-profile"
 import ConnectToBattleUseCase from "../application/use-cases/battle/connect-to-battle";
 import ConnectingBattleRequestConsumer from "../infrastructure/message/consumers/connecting-battle-request";
 import RefreshTokensUseCase from "../application/use-cases/auth/refresh-tokens";
-import {ElasticService, MessageLogger} from "@shared/elastic";
+import {ElasticService, MessageLogger, SpanRegistry} from "@shared/elastic";
 import elasticConfig from "../infrastructure/elastic/elastic.config";
 import messagesConfig from "../infrastructure/elastic/messages.config";
 
@@ -44,6 +44,8 @@ function buildApplication() {
     const elasticService = new ElasticService(elasticConfig);
 
     const messageLogger = new MessageLogger(elasticService, messagesConfig);
+
+    const spanRegistry = new SpanRegistry();
 
     const httpService = new HttpClient(
         httpClientConfig.host,
@@ -73,7 +75,7 @@ function buildApplication() {
     );
 
     const battleMoveUseCase = new BattleUpdatedUseCase(profileService, jobService, jobConsumersConfig.websocketSendEvent);
-    const battleHandler = new BattleHandler(battleMoveUseCase, messageLogger);
+    const battleHandler = new BattleHandler(battleMoveUseCase, messageLogger, spanRegistry);
 
     const websocketClient = new WebsocketClient(
         authService,
@@ -81,6 +83,7 @@ function buildApplication() {
         websocketClientConfig,
         battleHandler,
         messageLogger,
+        spanRegistry,
     );
 
     const websocketClientService = new WebsocketClientService(websocketClient);

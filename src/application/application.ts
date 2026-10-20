@@ -1,10 +1,11 @@
 import logger from "@shared/logger";
-import type {ElasticService} from "@shared/elastic";
+import {messageIndexTemplate, type ElasticService} from "@shared/elastic";
 import GrpcService from "../infrastructure/grpc/service";
 import JobService from "../infrastructure/job/service";
 import MessageService from "../infrastructure/message/service";
 import WebsocketClientService from "../infrastructure/websocket/client.service";
 import AuthService from "../infrastructure/auth/service";
+import messagesConfig from "../infrastructure/elastic/messages.config";
 
 export class Application {
     constructor(
@@ -42,6 +43,10 @@ export class Application {
                     '⚠️ Elasticsearch is unavailable, messages will not be indexed',
                 );
             }
+
+            await this.elasticService.ensureIndexTemplates([
+                messageIndexTemplate(messagesConfig.index),
+            ]);
 
             logger.info(
                 '🚀 Bot service started',

@@ -1,7 +1,7 @@
 import WebSocket from "ws";
 import * as streamingProto from "../../contracts/proto/streaming";
 import logger from "@shared/logger";
-import {extractTrackId, type MessageLogger} from "@shared/elastic";
+import {extractTrackId, type MessageLogger, type SpanRegistry} from "@shared/elastic";
 import WebsocketClientConfig from "./types/websocket-client-config";
 import WebsocketClientHandlerInterface from "./interfaces/websocket-client-handler.interface";
 import AuthService from "../auth/service";
@@ -19,6 +19,7 @@ class WebsocketClient {
         private readonly websocketClientConfig: WebsocketClientConfig,
         private readonly websocketClientHandler: WebsocketClientHandlerInterface,
         private readonly messageLogger?: MessageLogger,
+        private readonly spanRegistry?: SpanRegistry,
     ) {
     }
 
@@ -96,12 +97,15 @@ class WebsocketClient {
         }
 
         try {
-            void this.messageLogger?.logOut(
+            const spanId = this.messageLogger?.logOut(
                 'websocket',
                 BATTLE_WS_ROUTE,
                 message,
-                extractTrackId(message),
             );
+
+            if (spanId) {
+                this.spanRegistry?.remember(extractTrackId(message), spanId);
+            }
 
             // logger.log(message);
             ws.send(streamingProto.BattleRequest.encode(message).finish());
