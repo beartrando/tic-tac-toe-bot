@@ -1,6 +1,7 @@
 import AuthService from "../auth/service";
 import FetchProfileUseCase from "../../application/use-cases/profile/fetch-profile";
 import ProfileEntity from "../../domain/profile/profile.entity";
+import EnsureAvatarUseCase from "../../application/use-cases/profile/ensure-avatar";
 
 export class ProfileService {
 
@@ -8,7 +9,8 @@ export class ProfileService {
 
     constructor(
         private readonly authService: AuthService,
-        private readonly fetchProfileUseCase: FetchProfileUseCase
+        private readonly fetchProfileUseCase: FetchProfileUseCase,
+        private readonly ensureAvatarUseCase: EnsureAvatarUseCase,
     ) {
     }
 
@@ -24,7 +26,9 @@ export class ProfileService {
             throw new Error("Profile does not exists");
         }
         // logger.log(profile);
-        return profile;
+        this.profile = await this.ensureAvatarUseCase.execute(this.authService.accessToken, profile);
+
+        return this.profile;
     }
 }
 

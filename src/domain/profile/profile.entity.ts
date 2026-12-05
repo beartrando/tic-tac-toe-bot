@@ -12,6 +12,7 @@ type ProfileEntityProps = {
     level?: ProfileLevel;
     rating?: ProfileRating;
     experience?: ProfileExperience;
+    avatar?: string;
     createdAt?: Date;
     updatedAt?: Date;
 };
@@ -26,6 +27,7 @@ export class ProfileEntity {
         readonly experience: ProfileExperience,
         readonly createdAt: Date | null,
         readonly updatedAt: Date | null,
+        readonly avatar: string = "",
     ) {
     }
 
@@ -43,6 +45,7 @@ export class ProfileEntity {
             props.experience ?? new ProfileExperience(0),
             props.createdAt ?? now,
             props.updatedAt ?? now,
+            props.avatar ?? "",
         );
     }
 

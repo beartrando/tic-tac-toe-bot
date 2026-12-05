@@ -17,6 +17,7 @@ export class ProfileProtoMapper {
             level: profile.level.value,
             rating: profile.rating.value,
             experience: profile.experience.value,
+            avatar: profile.avatar,
             createdAt: profile.createdAt ?? undefined,
             updatedAt: profile.updatedAt ?? undefined,
         });
@@ -31,6 +32,7 @@ export class ProfileProtoMapper {
             level: new ProfileLevel(profile.level),
             rating: new ProfileRating(profile.rating),
             experience: new ProfileExperience(profile.experience),
+            avatar: profile.avatar ?? "",
             createdAt: profile.createdAt,
             updatedAt: profile.updatedAt,
         });
