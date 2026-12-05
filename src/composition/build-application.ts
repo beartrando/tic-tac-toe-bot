@@ -30,7 +30,8 @@ import AnonymousSignInUseCase from "../application/use-cases/auth/anonimous-sign
 import DeviceDeviceId from "../domain/device/value-objects/device-device-id.vo";
 import domainBattleConfig from "../domain/device/config/config";
 import FetchProfileUseCase from "../application/use-cases/profile/fetch-profile";
-import EnsureAvatarUseCase from "../application/use-cases/profile/ensure-avatar";
+import SyncProfileUseCase from "../application/use-cases/profile/sync-profile";
+import domainProfileConfig from "../domain/profile/config/config";
 import ConnectToBattleUseCase from "../application/use-cases/battle/connect-to-battle";
 import ConnectingBattleRequestConsumer from "../infrastructure/message/consumers/connecting-battle-request";
 import RefreshTokensUseCase from "../application/use-cases/auth/refresh-tokens";
@@ -57,8 +58,8 @@ function buildApplication() {
 
     const authService = new AuthService(authConfig, anonimousSignInUseCase, refreshTokensUseCase, deviceId);
     const fetchProfileUseCase = new FetchProfileUseCase(httpService);
-    const ensureAvatarUseCase = new EnsureAvatarUseCase(httpService);
-    const profileService = new ProfileService(authService, fetchProfileUseCase, ensureAvatarUseCase);
+    const syncProfileUseCase = new SyncProfileUseCase(httpService, domainProfileConfig.nickname);
+    const profileService = new ProfileService(authService, fetchProfileUseCase, syncProfileUseCase);
 
     const jobService = new JobService(
         jobConfig,
