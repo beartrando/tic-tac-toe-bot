@@ -14,6 +14,8 @@ export class Application {
         private readonly messageService: MessageService,
         private readonly websocketClientService: WebsocketClientService,
         private readonly elasticService: ElasticService,
+        // чат не критичен: не входит в health, ошибка подключения не роняет старт
+        private readonly chatClientService: WebsocketClientService,
     ) {
     }
 
@@ -37,6 +39,12 @@ export class Application {
             await this.grpcService.start();
             await this.websocketClientService.start();
 
+            try {
+                await this.chatClientService.start();
+            } catch (err) {
+                logger.warn({err}, '⚠️ Chat websocket is unavailable, will reconnect');
+            }
+
             if (!await this.elasticService.check()) {
                 logger.warn(
                     '⚠️ Elasticsearch is unavailable, messages will not be indexed',
@@ -56,6 +64,7 @@ export class Application {
     }
 
     async stop() {
+        await this.chatClientService.stop();
         await this.websocketClientService.stop();
         await this.authService.stop();
         await this.grpcService.stop();

@@ -38,6 +38,10 @@ import RefreshTokensUseCase from "../application/use-cases/auth/refresh-tokens";
 import {ElasticService, MessageLogger} from "@shared/persistent-logger";
 import elasticConfig from "../infrastructure/persistent-logger/elastic.config";
 import persistentLoggerMessagesConfig from "../infrastructure/persistent-logger/persistent-logger-messages.config";
+import {battleWebsocketRoute, chatWebsocketRoute} from "../infrastructure/websocket/websocket.routes";
+import ChatHandler from "../infrastructure/websocket/handlers/chat.handler";
+import ChatMessageReceivedUseCase from "../application/use-cases/chat/chat-message-received";
+import SendToChatConsumer from "../infrastructure/job/consumers/send-to-chat.consumer";
 
 
 function buildApplication() {
@@ -84,13 +88,32 @@ function buildApplication() {
         profileService,
         websocketClientConfig,
         battleHandler,
+        battleWebsocketRoute,
     );
 
     const websocketClientService = new WebsocketClientService(websocketClient);
 
+    const chatMessageReceivedUseCase = new ChatMessageReceivedUseCase(
+        profileService,
+        jobService,
+        jobConsumersConfig.websocketChatSendEvent,
+    );
+    const chatHandler = new ChatHandler(chatMessageReceivedUseCase, messageLogger);
+
+    const chatClient = new WebsocketClient(
+        authService,
+        profileService,
+        websocketClientConfig,
+        chatHandler,
+        chatWebsocketRoute,
+    );
+
+    const chatClientService = new WebsocketClientService(chatClient);
+
     const connectToBattleUseCase = new ConnectToBattleUseCase(
         jobService,
         jobConsumersConfig.websocketSendEvent,
+        jobConsumersConfig.websocketChatSendEvent,
         messageLogger,
     );
     const connectingBattleRequestConsumer = new ConnectingBattleRequestConsumer(connectToBattleUseCase);
@@ -100,6 +123,13 @@ function buildApplication() {
     jobService.registerWorker(
         jobConsumersConfig.websocketSendEvent,
         sendToStreamConsumer.execute.bind(sendToStreamConsumer)
+    );
+
+    const sendToChatConsumer = new SendToChatConsumer(chatClientService);
+
+    jobService.registerWorker(
+        jobConsumersConfig.websocketChatSendEvent,
+        sendToChatConsumer.execute.bind(sendToChatConsumer)
     );
 
     const healthUseCase = new HealthUseCase(
@@ -137,6 +167,7 @@ function buildApplication() {
         messageService,
         websocketClientService,
         elasticService,
+        chatClientService,
     );
 }
 

@@ -1,14 +1,25 @@
 import WebSocket from "ws";
-import * as streamingProto from "../../contracts/proto/streaming";
 import logger from "@shared/logger";
 import {injectTraceparent, SpanKind, withSpan} from "@shared/otel";
 import WebsocketClientConfig from "./types/websocket-client-config";
 import WebsocketClientHandlerInterface from "./interfaces/websocket-client-handler.interface";
 import AuthService from "../auth/service";
 import ProfileService from "../profile/service";
-import {BATTLE_WS_ROUTE} from "./websocket.constants";
 
-class WebsocketClient {
+export interface WebsocketRequest {
+    traceparent: string;
+}
+
+/**
+ * Маршрут streaming и кодирование запросов для конкретного клиента (/battle, /chat).
+ */
+export interface WebsocketClientRoute<TRequest extends WebsocketRequest> {
+    path: string;
+    spanName: string;
+    encode(message: TRequest): Uint8Array;
+}
+
+class WebsocketClient<TRequest extends WebsocketRequest = WebsocketRequest> {
     private ws: WebSocket | null = null;
     private reconnectAttempts = 0;
     private reconnectFn: NodeJS.Timeout | null = null;
@@ -18,6 +29,7 @@ class WebsocketClient {
         private readonly profileService: ProfileService,
         private readonly websocketClientConfig: WebsocketClientConfig,
         private readonly websocketClientHandler: WebsocketClientHandlerInterface,
+        private readonly route: WebsocketClientRoute<TRequest>,
     ) {
     }
 
@@ -47,7 +59,7 @@ class WebsocketClient {
         const profileEntity = await this.profileService.fetchProfile();
         const profileId = profileEntity.id;
 
-        const url = `ws://${this.websocketClientConfig.sererUrl}${BATTLE_WS_ROUTE}?token=${accessToken.value}&profileId=${profileId.value}`;
+        const url = `ws://${this.websocketClientConfig.sererUrl}${this.route.path}?token=${accessToken.value}&profileId=${profileId.value}`;
 
         return new Promise((resolve, reject) => {
             this.ws = new WebSocket(url);
@@ -87,7 +99,7 @@ class WebsocketClient {
         this.cancelReconnect();
     }
 
-    send = async (message: streamingProto.BattleRequest): Promise<void> => {
+    send = async (message: TRequest): Promise<void> => {
         const ws = await this.getWs();
         if (!ws || ws.readyState !== WebSocket.OPEN) {
             console.error("⚠️ WebSocket not ready:", ws?.readyState);
@@ -95,13 +107,13 @@ class WebsocketClient {
         }
 
         return withSpan(
-            'ws.battle.send',
+            this.route.spanName,
             async () => {
                 try {
                     message.traceparent = injectTraceparent();
-                    ws.send(streamingProto.BattleRequest.encode(message).finish());
+                    ws.send(this.route.encode(message));
                 } catch (err) {
-                    logger.error("Failed to send BattleRequest", err);
+                    logger.error(`Failed to send request to ${this.route.path}`, err);
                     throw err;
                 }
             },
