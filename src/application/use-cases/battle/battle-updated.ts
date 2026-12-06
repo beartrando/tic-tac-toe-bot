@@ -35,6 +35,11 @@ export class BattleUpdatedUseCase implements BattleUpdtedUseCaseInterface {
             return;
         }
 
+        // ходим только в идущем бою: после отмены/выхода соперника ход не нужен
+        if (!battle.status.equals(BattleStatus.create(BattleStatusEnum.Started))) {
+            return;
+        }
+
         const battleDomain = BattleDomain.of(battle);
 
 
