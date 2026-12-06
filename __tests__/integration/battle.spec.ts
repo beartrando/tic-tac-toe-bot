@@ -3,6 +3,7 @@ import httpClientConfig from "../../src/infrastructure/http/configs/http.client.
 import HttpClient from "../../src/infrastructure/http/client";
 import AnonymousSignInUseCase from "../../src/application/use-cases/auth/anonimous-sign-in";
 import FetchProfileUseCase from "../../src/application/use-cases/profile/fetch-profile";
+import SyncProfileUseCase from "../../src/application/use-cases/profile/sync-profile";
 import WebsocketClientService from "../../src/infrastructure/websocket/client.service";
 import websocketClientConfig from "../../src/infrastructure/websocket/configs/websocket-client.config";
 import WebsocketClient from "../../src/infrastructure/websocket/websocket.client";
@@ -17,6 +18,7 @@ import BattleEntity from "../../src/domain/battle/battle.entity";
 import BattleUpdtedUseCaseInterface from "../../src/infrastructure/websocket/handlers/battle-updted-use-case-interface";
 import BattleStatusEnum from "../../src/domain/battle/enums/battle-status.enum";
 import BattleStatus from "../../src/domain/battle/value-objects/battle-status.vo";
+import {battleWebsocketRoute} from "../../src/infrastructure/websocket/websocket.routes";
 
 
 class BattleMoveUseCase implements BattleUpdtedUseCaseInterface {
@@ -118,8 +120,10 @@ describe("Gateway Service", () => {
         }
 
         const fetchProfileUseCase = new FetchProfileUseCase(httpService);
-        const profileService1 = new ProfileService(authService1, fetchProfileUseCase);
-        const profileService2 = new ProfileService(authService2, fetchProfileUseCase);
+        // пустой ник: тестовые клиенты остаются гостями, не переименовываются в бота
+        const syncProfileUseCase = new SyncProfileUseCase(httpService, '');
+        const profileService1 = new ProfileService(authService1, fetchProfileUseCase, syncProfileUseCase);
+        const profileService2 = new ProfileService(authService2, fetchProfileUseCase, syncProfileUseCase);
 
         const battleMoveUseCase = new BattleMoveUseCase();
         const battleHandler = new BattleHandler(battleMoveUseCase);
@@ -128,14 +132,16 @@ describe("Gateway Service", () => {
             authService1,
             profileService1,
             websocketClientConfig,
-            battleHandler
+            battleHandler,
+            battleWebsocketRoute,
         );
 
         const websocketClient2 = new WebsocketClient(
             authService2,
             profileService2,
             websocketClientConfig,
-            battleHandler
+            battleHandler,
+            battleWebsocketRoute,
         );
 
         const websocketService1 = new WebsocketClientService(websocketClient1);
