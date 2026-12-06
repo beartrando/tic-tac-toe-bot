@@ -11,10 +11,17 @@ export class ConnectingBattleRequestConsumer implements UseCaseInterface<streami
     ) {
     }
 
-    async execute(topic: string, partition: number, message: streamingProto.BattleJoinBot): Promise<void> {
+    async execute(topic: string, partition: number, messages: streamingProto.BattleJoinBot[]): Promise<void> {
+        // по порядку: ошибка одного сообщения логируется и не мешает остальным
+        for (const message of messages) {
+            await this.handle(message);
+        }
+    }
+
+    private async handle(message: streamingProto.BattleJoinBot): Promise<void> {
         try {
             logger.log('message received', message);
-            this.connectToBattleUseCase.execute(new BattleId(message.battleId));
+            await this.connectToBattleUseCase.execute(new BattleId(message.battleId));
         } catch (error) {
             logger.error(`[Kafka] Failed to process message`, {
                 rawValue: message.battleId,
