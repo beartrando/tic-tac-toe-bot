@@ -5,10 +5,8 @@ import BattlePlayerIds from "../../../domain/battle/value-objects/battle-player-
 import BattleStatus from "../../../domain/battle/value-objects/battle-status.vo";
 import BattleStatusEnum from "../../../domain/battle/enums/battle-status.enum";
 import ProfileId from "../../../domain/profile/value-objects/profile-id.vo";
-import ProfileService from "../../../infrastructure/profile/service";
-import JobService from "../../../infrastructure/job/service";
+import StreamingCommands from "../../ports/streaming-commands.port";
 
-const TOPIC = "ws-send";
 const bot = new ProfileId("bot");
 const rival = new ProfileId("rival");
 
@@ -21,31 +19,31 @@ const battle = (status: BattleStatusEnum): BattleEntity =>
     });
 
 describe("BattleUpdatedUseCase", () => {
-    let jobService: { enqueue: jest.Mock };
+    let streaming: jest.Mocked<StreamingCommands>;
     let useCase: BattleUpdatedUseCase;
 
     beforeEach(() => {
-        jobService = {enqueue: jest.fn()};
+        streaming = {initBattle: jest.fn(), startBattle: jest.fn(), move: jest.fn(), joinChat: jest.fn(), sendChat: jest.fn()};
         const profileService = {fetchProfile: jest.fn().mockResolvedValue({id: bot})};
         useCase = new BattleUpdatedUseCase(
-            profileService as unknown as ProfileService,
-            jobService as unknown as JobService,
-            TOPIC,
+            profileService as never,
+            streaming,
         );
     });
 
     it("Ready — отправляет start", async () => {
         await useCase.execute(battle(BattleStatusEnum.Ready));
 
-        expect(jobService.enqueue).toHaveBeenCalledTimes(1);
-        expect(jobService.enqueue.mock.calls[0][1].start).toEqual({battleId: "b1"});
+        expect(streaming.startBattle).toHaveBeenCalledTimes(1);
+        expect(streaming.startBattle.mock.calls[0][0].value).toBe("b1");
+        expect(streaming.move).not.toHaveBeenCalled();
     });
 
     it("Started и ход бота — отправляет move", async () => {
         await useCase.execute(battle(BattleStatusEnum.Started));
 
-        expect(jobService.enqueue).toHaveBeenCalledTimes(1);
-        expect(jobService.enqueue.mock.calls[0][1].move).toBeDefined();
+        expect(streaming.move).toHaveBeenCalledTimes(1);
+        expect(streaming.move.mock.calls[0][0].battleId.value).toBe("b1");
     });
 
     it.each([
@@ -55,6 +53,7 @@ describe("BattleUpdatedUseCase", () => {
     ])("%s — ничего не отправляет", async (status) => {
         await useCase.execute(battle(status));
 
-        expect(jobService.enqueue).not.toHaveBeenCalled();
+        expect(streaming.startBattle).not.toHaveBeenCalled();
+        expect(streaming.move).not.toHaveBeenCalled();
     });
 });

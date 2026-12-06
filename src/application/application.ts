@@ -1,21 +1,17 @@
 import logger from "@shared/logger";
+import LifecycleComponent from "./ports/lifecycle.port";
 import type {ElasticService} from "@shared/persistent-logger";
-import GrpcService from "../infrastructure/grpc/service";
-import JobService from "../infrastructure/job/service";
-import MessageService from "../infrastructure/message/service";
-import WebsocketClientService from "../infrastructure/websocket/client.service";
-import AuthService from "../infrastructure/auth/service";
 
 export class Application {
     constructor(
-        private readonly authService: AuthService,
-        private readonly grpcService: GrpcService,
-        private readonly jobService: JobService,
-        private readonly messageService: MessageService,
-        private readonly websocketClientService: WebsocketClientService,
+        private readonly authService: LifecycleComponent,
+        private readonly grpcService: LifecycleComponent,
+        private readonly jobService: LifecycleComponent,
+        private readonly messageService: LifecycleComponent,
+        private readonly websocketClientService: LifecycleComponent,
         private readonly elasticService: ElasticService,
         // чат не критичен: не входит в health, ошибка подключения не роняет старт
-        private readonly chatClientService: WebsocketClientService,
+        private readonly chatClientService: LifecycleComponent,
     ) {
     }
 

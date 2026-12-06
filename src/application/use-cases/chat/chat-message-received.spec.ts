@@ -1,24 +1,23 @@
 import ChatMessageReceivedUseCase from './chat-message-received';
-import ProfileService from '../../../infrastructure/profile/service';
-import JobService from '../../../infrastructure/job/service';
+import CurrentProfile from '../../ports/current-profile.port';
+import StreamingCommands from '../../ports/streaming-commands.port';
 import ProfileId from '../../../domain/profile/value-objects/profile-id.vo';
 import BattleId from '../../../domain/battle/value-objects/battle-id.vo';
 
 describe('ChatMessageReceivedUseCase', () => {
     const botProfileId = new ProfileId('bot-profile');
-    const topic = 'chat-topic';
 
-    let enqueue: jest.Mock;
+    let sendChat: jest.Mock;
     let useCase: ChatMessageReceivedUseCase;
 
     beforeEach(() => {
-        enqueue = jest.fn().mockResolvedValue(1);
+        sendChat = jest.fn().mockResolvedValue(undefined);
 
         const profileService = {
             fetchProfile: jest.fn().mockResolvedValue({id: botProfileId}),
-        } as unknown as ProfileService;
+        } as unknown as CurrentProfile;
 
-        useCase = new ChatMessageReceivedUseCase(profileService, {enqueue} as unknown as JobService, topic);
+        useCase = new ChatMessageReceivedUseCase(profileService, {sendChat} as unknown as StreamingCommands);
     });
 
     const message = (author: string, text: string) => ({
@@ -30,20 +29,18 @@ describe('ChatMessageReceivedUseCase', () => {
     it('replies hello to rival hello', async () => {
         await useCase.execute(message('rival', 'hello'));
 
-        expect(enqueue).toHaveBeenCalledWith(topic, expect.objectContaining({
-            send: {battleId: 'battle-1', text: 'hello'},
-        }));
+        expect(sendChat).toHaveBeenCalledWith(new BattleId('battle-1'), 'hello');
     });
 
     it('ignores own hello', async () => {
         await useCase.execute(message('bot-profile', 'hello'));
 
-        expect(enqueue).not.toHaveBeenCalled();
+        expect(sendChat).not.toHaveBeenCalled();
     });
 
     it.each(['laugh', 'wow', 'sad', 'HELLO'])('ignores %s', async (text) => {
         await useCase.execute(message('rival', text));
 
-        expect(enqueue).not.toHaveBeenCalled();
+        expect(sendChat).not.toHaveBeenCalled();
     });
 });

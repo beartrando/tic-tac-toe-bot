@@ -1,9 +1,7 @@
-import HttpClient from "../../../infrastructure/http/client";
 import ProfileEntity from "../../../domain/profile/profile.entity";
 import ProfileNickname from "../../../domain/profile/value-objects/profile-nickname.vo";
-import bearerHeaders from "../../../infrastructure/auth/helpers/bearer-headers";
 import SessionAccessToken from "../../../domain/session/value-objects/session-access-token.vo";
-import ProfileProtoMapper from "../../../infrastructure/grpc/mappers/profile.proto.mapper";
+import {ProfileApi} from "../../ports/gateway-api.port";
 import randomAvatarPreset, {RandomSource} from "../../../domain/profile/services/random-avatar-preset";
 import logger from "@shared/logger";
 
@@ -15,7 +13,7 @@ import logger from "@shared/logger";
  */
 export class SyncProfileUseCase {
     constructor(
-        private readonly httpClient: HttpClient,
+        private readonly profileApi: ProfileApi,
         private readonly nickname: string,
         private readonly random: RandomSource = Math.random,
     ) {
@@ -30,16 +28,13 @@ export class SyncProfileUseCase {
         }
 
         try {
-            const resp = await this.httpClient.post("profile/update", {
-                headers: bearerHeaders(accessToken),
-                body: {nickname: nickname.value, avatar},
-            });
+            const result = await this.profileApi.update(accessToken, {nickname, avatar});
 
-            if (resp?.profile) {
-                return ProfileProtoMapper.toDomain(resp.profile);
+            if (result.profile) {
+                return result.profile;
             }
 
-            logger.warn({error: resp?.error}, "⚠️ Bot profile was not updated");
+            logger.warn({error: result.error}, "⚠️ Bot profile was not updated");
         } catch (err) {
             logger.warn({err}, "⚠️ Bot profile was not updated");
         }

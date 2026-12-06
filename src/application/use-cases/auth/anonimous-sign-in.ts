@@ -1,25 +1,21 @@
-import HttpClient from "../../../infrastructure/http/client";
 import DeviceDeviceId from "../../../domain/device/value-objects/device-device-id.vo";
-import SessionAccessToken from "../../../domain/session/value-objects/session-access-token.vo";
-import SessionRefreshToken from "../../../domain/session/value-objects/sesion-refresh-token.vo";
 import SessionEntity from "../../../domain/session/session-entity";
+import {AuthApi} from "../../ports/gateway-api.port";
 
 export class AnonymousSignInUseCase {
     constructor(
-        private readonly httpClient: HttpClient,
+        private readonly authApi: AuthApi,
     ) {
     }
 
     async execute(deviceId: DeviceDeviceId): Promise<SessionEntity> {
-        // logger.info('signIn', deviceId);
-        const resp = await this.httpClient.post("auth/anonymousSignIn", {body: {deviceId: deviceId.value}});
-        // logger.info('signIn', resp);
+        const session = await this.authApi.anonymousSignIn(deviceId);
 
-        if (!resp?.session) {
+        if (!session) {
             throw new Error("Not authenticated");
         }
 
-        return new SessionEntity(new SessionAccessToken(resp?.session.accessToken), new SessionRefreshToken(resp?.session.refreshToken));
+        return session;
     }
 }
 

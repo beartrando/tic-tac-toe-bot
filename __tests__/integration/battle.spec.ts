@@ -1,6 +1,7 @@
 import DeviceDeviceId from "../../src/domain/device/value-objects/device-device-id.vo";
 import httpClientConfig from "../../src/infrastructure/http/configs/http.client.config";
 import HttpClient from "../../src/infrastructure/http/client";
+import HttpGatewayApi from "../../src/infrastructure/http/gateway-api";
 import AnonymousSignInUseCase from "../../src/application/use-cases/auth/anonimous-sign-in";
 import FetchProfileUseCase from "../../src/application/use-cases/profile/fetch-profile";
 import SyncProfileUseCase from "../../src/application/use-cases/profile/sync-profile";
@@ -101,8 +102,10 @@ describe("Gateway Service", () => {
             httpClientConfig.port,
         );
 
-        const anonimousSignInUseCase = new AnonymousSignInUseCase(httpService);
-        const refreshTokensUseCase = new RefreshTokensUseCase(httpService);
+        const gatewayApi = new HttpGatewayApi(httpService);
+
+        const anonimousSignInUseCase = new AnonymousSignInUseCase(gatewayApi);
+        const refreshTokensUseCase = new RefreshTokensUseCase(gatewayApi);
         const authService1 = new AuthService(authConfig, anonimousSignInUseCase, refreshTokensUseCase, deviceId1);
         const authService2 = new AuthService(authConfig, anonimousSignInUseCase, refreshTokensUseCase, deviceId2);
 
@@ -119,9 +122,9 @@ describe("Gateway Service", () => {
             throw new Error("Failed to authenticate test bots");
         }
 
-        const fetchProfileUseCase = new FetchProfileUseCase(httpService);
+        const fetchProfileUseCase = new FetchProfileUseCase(gatewayApi);
         // пустой ник: тестовые клиенты остаются гостями, не переименовываются в бота
-        const syncProfileUseCase = new SyncProfileUseCase(httpService, '');
+        const syncProfileUseCase = new SyncProfileUseCase(gatewayApi, '');
         const profileService1 = new ProfileService(authService1, fetchProfileUseCase, syncProfileUseCase);
         const profileService2 = new ProfileService(authService2, fetchProfileUseCase, syncProfileUseCase);
 

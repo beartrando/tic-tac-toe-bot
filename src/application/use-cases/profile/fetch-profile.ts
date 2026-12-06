@@ -1,19 +1,15 @@
-import HttpClient from "../../../infrastructure/http/client";
 import ProfileEntity from "../../../domain/profile/profile.entity";
-import bearerHeaders from "../../../infrastructure/auth/helpers/bearer-headers";
 import SessionAccessToken from "../../../domain/session/value-objects/session-access-token.vo";
-import ProfileProtoMapper from "../../../infrastructure/grpc/mappers/profile.proto.mapper";
+import {ProfileApi} from "../../ports/gateway-api.port";
 
 export class FetchProfileUseCase {
     constructor(
-        private readonly httpClient: HttpClient,
+        private readonly profileApi: ProfileApi,
     ) {
     }
 
     async execute(accessToken: SessionAccessToken): Promise<ProfileEntity | null> {
-        const headers = bearerHeaders(accessToken);
-        const resp = await this.httpClient.get("profile/getMe", {headers});
-        return resp?.profile ? ProfileProtoMapper.toDomain(resp?.profile) : null;
+        return this.profileApi.getMe(accessToken);
     }
 }
 

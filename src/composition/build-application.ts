@@ -1,3 +1,6 @@
+import HttpGatewayApi from "../infrastructure/http/gateway-api";
+import JobStreamingCommands from "../infrastructure/job/job-streaming-commands";
+import appConfig from "../infrastructure/app/app.config";
 import Application from "../application/application";
 
 import GrpcService from "../infrastructure/grpc/service";
@@ -56,13 +59,15 @@ function buildApplication() {
         httpClientConfig.port,
     );
 
+    const gatewayApi = new HttpGatewayApi(httpService);
+
     const deviceId = new DeviceDeviceId(domainBattleConfig.deviceId);
-    const anonimousSignInUseCase = new AnonymousSignInUseCase(httpService);
-    const refreshTokensUseCase = new RefreshTokensUseCase(httpService);
+    const anonimousSignInUseCase = new AnonymousSignInUseCase(gatewayApi);
+    const refreshTokensUseCase = new RefreshTokensUseCase(gatewayApi);
 
     const authService = new AuthService(authConfig, anonimousSignInUseCase, refreshTokensUseCase, deviceId);
-    const fetchProfileUseCase = new FetchProfileUseCase(httpService);
-    const syncProfileUseCase = new SyncProfileUseCase(httpService, domainProfileConfig.nickname);
+    const fetchProfileUseCase = new FetchProfileUseCase(gatewayApi);
+    const syncProfileUseCase = new SyncProfileUseCase(gatewayApi, domainProfileConfig.nickname);
     const profileService = new ProfileService(authService, fetchProfileUseCase, syncProfileUseCase);
 
     const jobService = new JobService(
@@ -75,11 +80,16 @@ function buildApplication() {
         messageConfig,
     );
 
-    const battleMoveUseCase = new BattleUpdatedUseCase(
-        profileService,
+    const streamingCommands = new JobStreamingCommands(
         jobService,
         jobConsumersConfig.websocketSendEvent,
+        jobConsumersConfig.websocketChatSendEvent,
         messageLogger,
+    );
+
+    const battleMoveUseCase = new BattleUpdatedUseCase(
+        profileService,
+        streamingCommands,
     );
     const battleHandler = new BattleHandler(battleMoveUseCase, messageLogger);
 
@@ -95,8 +105,7 @@ function buildApplication() {
 
     const chatMessageReceivedUseCase = new ChatMessageReceivedUseCase(
         profileService,
-        jobService,
-        jobConsumersConfig.websocketChatSendEvent,
+        streamingCommands,
     );
     const chatHandler = new ChatHandler(chatMessageReceivedUseCase, messageLogger);
 
@@ -110,12 +119,7 @@ function buildApplication() {
 
     const chatClientService = new WebsocketClientService(chatClient);
 
-    const connectToBattleUseCase = new ConnectToBattleUseCase(
-        jobService,
-        jobConsumersConfig.websocketSendEvent,
-        jobConsumersConfig.websocketChatSendEvent,
-        messageLogger,
-    );
+    const connectToBattleUseCase = new ConnectToBattleUseCase(streamingCommands);
     const connectingBattleRequestConsumer = new ConnectingBattleRequestConsumer(connectToBattleUseCase);
 
     const sendToStreamConsumer = new SendToStreamConsumer(websocketClientService);
@@ -137,6 +141,7 @@ function buildApplication() {
         jobService,
         messageService,
         websocketClientService,
+        appConfig,
     );
 
     messageService.addConsumer(
@@ -144,7 +149,7 @@ function buildApplication() {
         connectingBattleRequestConsumer.execute.bind(connectingBattleRequestConsumer)
     );
 
-    const statusUseCase = new StatusUseCase();
+    const statusUseCase = new StatusUseCase(appConfig);
     const livezUseCase = new LivezUseCase();
     const readyzUseCase = new ReadyzUseCase();
 

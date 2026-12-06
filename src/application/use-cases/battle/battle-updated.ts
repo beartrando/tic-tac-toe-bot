@@ -1,22 +1,15 @@
-import * as streamingProto from "../../../contracts/proto/streaming";
 import logger from "@shared/logger";
-import JobService from "../../../infrastructure/job/service";
-import ProfileService from "../../../infrastructure/profile/service";
-import BattleUpdtedUseCaseInterface from "../../../infrastructure/websocket/handlers/battle-updted-use-case-interface";
+import CurrentProfile from "../../ports/current-profile.port";
+import StreamingCommands from "../../ports/streaming-commands.port";
 import battleEntity from "../../../domain/battle/battle.entity";
 import BattleDomain from "../../../domain/battle/battle.domain";
-import BattleMoveProtoMapper from "../../../infrastructure/grpc/mappers/battle-move.proto.mapper";
 import BattleStatusEnum from "../../../domain/battle/enums/battle-status.enum";
 import BattleStatus from "../../../domain/battle/value-objects/battle-status.vo";
-import {type MessageLogger} from "@shared/persistent-logger";
-import {WS_BATTLE_HANDLER} from "../../../infrastructure/persistent-logger/stream-constants";
 
-export class BattleUpdatedUseCase implements BattleUpdtedUseCaseInterface {
+export class BattleUpdatedUseCase {
     constructor(
-        private readonly profileService: ProfileService,
-        private readonly jobService: JobService,
-        private readonly websocketSendEventTopic: string,
-        private readonly messageLogger?: MessageLogger,
+        private readonly profileService: CurrentProfile,
+        private readonly streaming: StreamingCommands,
     ) {
     }
 
@@ -25,12 +18,7 @@ export class BattleUpdatedUseCase implements BattleUpdtedUseCaseInterface {
         const profile = await this.profileService.fetchProfile();
 
         if (battle.status.equals(BattleStatus.create(BattleStatusEnum.Ready))) {
-            const req = streamingProto.BattleRequest.create({
-                start: {battleId: battle.id.value}
-            });
-            // logger.log('message moved to start')
-
-            this.jobService.enqueue(this.websocketSendEventTopic, req);
+            await this.streaming.startBattle(battle.id);
 
             return;
         }
@@ -49,16 +37,7 @@ export class BattleUpdatedUseCase implements BattleUpdtedUseCaseInterface {
 
         try {
             const battleMove = battleDomain.resolveMove(profile.id);
-            const req = streamingProto.BattleRequest.create({
-                move: BattleMoveProtoMapper.toProto(battleMove)
-            });
-
-            void this.messageLogger?.logIn(
-                WS_BATTLE_HANDLER,
-                req,
-            );
-
-            this.jobService.enqueue(this.websocketSendEventTopic, req);
+            await this.streaming.move(battleMove);
             logger.log('message moved to pgBoss')
 
         } catch (err) {
