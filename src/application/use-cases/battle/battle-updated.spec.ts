@@ -6,16 +6,21 @@ import BattleStatus from "../../../domain/battle/value-objects/battle-status.vo"
 import BattleStatusEnum from "../../../domain/battle/enums/battle-status.enum";
 import ProfileId from "../../../domain/profile/value-objects/profile-id.vo";
 import StreamingCommands from "../../ports/streaming-commands.port";
+import BattleBoard from "../../../domain/battle/value-objects/battle-board.vo";
+import BattleCellValueEnum from "../../../domain/battle/enums/battle-cell-value.enum";
+
+const {X, O, EMPTY: _} = BattleCellValueEnum;
 
 const bot = new ProfileId("bot");
 const rival = new ProfileId("rival");
 
 // бот — первый игрок: на пустой доске его ход
-const battle = (status: BattleStatusEnum): BattleEntity =>
+const battle = (status: BattleStatusEnum, cells: BattleCellValueEnum[] = []): BattleEntity =>
     BattleEntity.create({
         id: new BattleId("b1"),
         playerIds: new BattlePlayerIds([bot, rival]),
         status: new BattleStatus(status),
+        board: new BattleBoard(cells),
     });
 
 describe("BattleUpdatedUseCase", () => {
@@ -55,5 +60,29 @@ describe("BattleUpdatedUseCase", () => {
 
         expect(streaming.startBattle).not.toHaveBeenCalled();
         expect(streaming.move).not.toHaveBeenCalled();
+    });
+
+    it("ход ставит два знака в линию — бот отправляет эмоцию в чат", async () => {
+        // центр занят, бот (X) берёт угол 2 → пара 0-2 при свободной 1
+        await useCase.execute(battle(BattleStatusEnum.Started, [X, _, _, _, O, _, _, _, _]));
+
+        expect(streaming.move.mock.calls[0][0].cellIdx.value).toBe(2);
+        expect(streaming.sendChat).toHaveBeenCalledTimes(1);
+        expect(streaming.sendChat.mock.calls[0][0].value).toBe("b1");
+        expect(streaming.sendChat.mock.calls[0][1]).toBe(BattleUpdatedUseCase.TWO_IN_ROW_EMOTION);
+    });
+
+    it("обычный ход — в чат ничего", async () => {
+        await useCase.execute(battle(BattleStatusEnum.Started));
+
+        expect(streaming.move).toHaveBeenCalledTimes(1);
+        expect(streaming.sendChat).not.toHaveBeenCalled();
+    });
+
+    it("выигрывающий ход — в чат ничего", async () => {
+        await useCase.execute(battle(BattleStatusEnum.Started, [X, X, _, _, O, _, _, _, O]));
+
+        expect(streaming.move.mock.calls[0][0].cellIdx.value).toBe(2);
+        expect(streaming.sendChat).not.toHaveBeenCalled();
     });
 });

@@ -7,6 +7,9 @@ import BattleStatusEnum from "../../../domain/battle/enums/battle-status.enum";
 import BattleStatus from "../../../domain/battle/value-objects/battle-status.vo";
 
 export class BattleUpdatedUseCase {
+    /** Эмоция в чат, когда бот ставит два знака в линию (ключ из списка эмоций фронта) */
+    static readonly TWO_IN_ROW_EMOTION = 'laugh';
+
     constructor(
         private readonly profileService: CurrentProfile,
         private readonly streaming: StreamingCommands,
@@ -39,6 +42,10 @@ export class BattleUpdatedUseCase {
             const battleMove = battleDomain.resolveMove(profile.id);
             await this.streaming.move(battleMove);
             logger.log('message moved to pgBoss')
+
+            if (battleDomain.createsTwoInRow(battleMove, profile.id)) {
+                await this.streaming.sendChat(battle.id, BattleUpdatedUseCase.TWO_IN_ROW_EMOTION);
+            }
 
         } catch (err) {
             logger.info(err)

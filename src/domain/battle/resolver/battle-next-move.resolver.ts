@@ -4,6 +4,7 @@ import ProfileId from "../../profile/value-objects/profile-id.vo";
 import BattleTurnRule from "../rules/battle-turn.rule";
 import BattleMoveCellIdx from "../value-objects/move/battle-move-cell-idx.vo";
 import BattleCellValueEnum from "../enums/battle-cell-value.enum";
+import BATTLE_LINES from "../battle-lines";
 
 const battleTurnRule = new BattleTurnRule;
 
@@ -36,17 +37,6 @@ export class BattleNextMoveResolver {
                 ? BattleCellValueEnum.O
                 : BattleCellValueEnum.X;
 
-        const winningCombos = [
-            [0, 1, 2],
-            [3, 4, 5],
-            [6, 7, 8],
-            [0, 3, 6],
-            [1, 4, 7],
-            [2, 5, 8],
-            [0, 4, 8],
-            [2, 4, 6],
-        ];
-
         const isWinningMove = (
             symbol: BattleCellValueEnum,
             cellIdx: number,
@@ -56,7 +46,7 @@ export class BattleNextMoveResolver {
 
             clone[cellIdx] = symbol;
 
-            return winningCombos.some(combo =>
+            return BATTLE_LINES.some(combo =>
                 combo.every(idx => clone[idx] === symbol),
             );
         };

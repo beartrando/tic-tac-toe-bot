@@ -1,4 +1,5 @@
 import BattleCellValueEnum from "../enums/battle-cell-value.enum";
+import BATTLE_LINES from "../battle-lines";
 
 export class BattleBoard {
     readonly cells: readonly BattleCellValueEnum[];
@@ -45,6 +46,28 @@ export class BattleBoard {
         cells[cellIndex] = value;
 
         return new BattleBoard(cells);
+    }
+
+    /**
+     * Ход value в cellIndex ставит два знака в линию при свободной третьей клетке
+     * (угроза победы следующим ходом). Выигрывающий ход сюда не относится.
+     */
+    createsTwoInRow(
+        cellIndex: number,
+        value: BattleCellValueEnum,
+    ): boolean {
+        const cells = this.move(cellIndex, value).cells;
+
+        return BATTLE_LINES.some(line => {
+            if (!line.includes(cellIndex)) {
+                return false;
+            }
+
+            const marks = line.filter(idx => cells[idx] === value).length;
+            const empty = line.filter(idx => cells[idx] === BattleCellValueEnum.EMPTY).length;
+
+            return marks === 2 && empty === 1;
+        });
     }
 }
 

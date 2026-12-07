@@ -26,6 +26,14 @@ export class BattleDomain {
 
         return this.entity.calculateNextMove();
     }
+
+    /** Ход игрока ставит два его знака в линию при свободной третьей клетке */
+    createsTwoInRow(move: BattleMove, profileId: ProfileId): boolean {
+        return this.entity.board.createsTwoInRow(
+            move.cellIdx.value,
+            this.entity.playerIds.cellValueOf(profileId),
+        );
+    }
 }
 
 export default BattleDomain;
